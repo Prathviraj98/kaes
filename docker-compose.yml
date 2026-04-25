@@ -1,0 +1,97 @@
+version: '3.9'
+
+services:
+  api:
+    build: .
+    container_name: kannada_eval_api
+    command: uvicorn api:app --host 0.0.0.0 --port 8000 --workers 4
+    ports:
+      - "8000:8000"
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/kannada_eval
+      - REDIS_URL=redis://redis:6379/0
+      - OCR_ENGINE=google_vision
+      - SCORING_MODE=hybrid
+    volumes:
+      - ./uploads:/app/uploads
+      - ./results:/app/results
+      - ./google_credentials.json:/app/google_credentials.json
+    env_file: .env
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  worker:
+    build: .
+    container_name: kannada_eval_worker
+    command: celery -A celery_worker worker --concurrency=4 --loglevel=info -Q evaluation,batch
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/kannada_eval
+      - REDIS_URL=redis://redis:6379/0
+      - SCORING_MODE=hybrid
+    volumes:
+      - ./uploads:/app/uploads
+      - ./results:/app/results
+      - ./google_credentials.json:/app/google_credentials.json
+    env_file: .env
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+
+  flower:
+    build: .
+    container_name: kannada_eval_flower
+    command: celery -A celery_worker flower --port=5555
+    ports:
+      - "5555:5555"
+    depends_on:
+      - worker
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    container_name: kannada_eval_db
+    environment:
+      POSTGRES_DB: kannada_eval
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: kannada_eval_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    container_name: kannada_eval_nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+      - ./ssl:/etc/nginx/ssl
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:

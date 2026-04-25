@@ -1,0 +1,10 @@
+export interface AnswerKey{id:number;session_name:string;subject_name:string;uploaded_at:string;total_questions:number;total_marks:number;csv_data?:QuestionRow[]}
+export interface QuestionRow{question_no:number;question:string;model_answer:string;max_marks:number}
+export interface Evaluation{id:number;answer_key_id:number;usn:string;question_paper_number?:string;roll_number?:string;name?:string;college_name?:string;college_code?:string;subject_name?:string;subject_code?:string;exam_date?:string;exam_time?:string;pdf_filename?:string;total_marks:number;marks_obtained:number;percentage:number;grade:string;grade_label:string;evaluated_at:string;questions?:QuestionScore[]}
+export interface QuestionScore{id:number;evaluation_id:number;question_no:number;question_text:string;model_answer:string;student_answer:string;max_marks:number;marks_awarded:number;percentage:number;feedback:string;key_concepts_matched:string[];key_concepts_missing:string[];tfidf_score?:number}
+export interface Stats{total:number;avg_pct:number;max_pct:number;min_pct:number;grade_distribution:Record<string,number>}
+export interface JobStatus{status:'running'|'done'|'error';done:number;total:number;log:string[];results?:BatchResult}
+export interface BatchResult{success:{file:string;usn:string;eval_id:number}[];duplicates:{file:string;usn:string}[];errors:{file:string;reason:string}[]}
+export interface AuditEntry{id:number;admin_username:string;action:string;target_detail:string;performed_at:string}
+export interface ProviderHealth{provider:string;state:'CLOSED'|'OPEN'|'HALF_OPEN';available:boolean;auth_failed:boolean;failure_window:number;trips:number;last_failure:number|null;last_success:number|null;open_until:number|null}
+export type SystemHealth=Record<string,ProviderHealth>

@@ -1,0 +1,34 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@layer base{body{font-family:Inter,sans-serif;background:#03070f;color:#f1f5f9;-webkit-font-smoothing:antialiased}::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:#060c1a}::-webkit-scrollbar-thumb{background:#1e3a5f;border-radius:9999px}}
+@layer components{
+.glass{background:rgba(255,255,255,0.03);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,0.07);border-radius:18px;box-shadow:0 8px 32px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.05)}
+.btn-p{display:inline-flex;align-items:center;gap:8px;padding:10px 22px;font-size:13px;font-weight:700;letter-spacing:.04em;background:linear-gradient(135deg,#06b6d4,#22d3ee);color:#03070f;border-radius:12px;border:none;cursor:pointer;transition:all .2s;box-shadow:0 0 20px rgba(34,211,238,.2)}
+.btn-p:hover{background:linear-gradient(135deg,#22d3ee,#67e8f9);transform:translateY(-1px)}
+.btn-p:disabled{opacity:.3;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-s{display:inline-flex;align-items:center;gap:8px;padding:10px 22px;font-size:13px;font-weight:500;background:rgba(255,255,255,.06);color:#cbd5e1;border:1px solid rgba(255,255,255,.1);border-radius:12px;cursor:pointer;transition:all .2s}
+.btn-s:hover{background:rgba(255,255,255,.1);color:#f1f5f9}.btn-s:disabled{opacity:.3;cursor:not-allowed}
+.btn-d{display:inline-flex;align-items:center;gap:8px;padding:10px 22px;font-size:13px;font-weight:700;background:linear-gradient(135deg,#dc2626,#f43f5e);color:#fff;border-radius:12px;border:none;cursor:pointer;transition:all .2s}
+.btn-d:hover{background:linear-gradient(135deg,#ef4444,#fb7185);transform:translateY(-1px)}.btn-d:disabled{opacity:.3;cursor:not-allowed;transform:none}
+.inp{width:100%;padding:12px 16px;background:rgba(10,20,40,.85);border:1px solid rgba(255,255,255,.08);border-radius:12px;color:#f1f5f9;font-size:14px;outline:none;transition:all .2s}
+.inp:focus{border-color:rgba(34,211,238,.55);box-shadow:0 0 0 3px rgba(34,211,238,.08)}.inp::placeholder{color:#475569}
+.label{display:block;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#64748b;margin-bottom:8px}
+.bc{display:inline-flex;align-items:center;padding:4px 11px;border-radius:8px;font-size:11px;font-weight:700;letter-spacing:.07em}
+.bc-c{background:rgba(34,211,238,.1);color:#22d3ee;border:1px solid rgba(34,211,238,.22)}
+.bc-g{background:rgba(251,191,36,.1);color:#fbbf24;border:1px solid rgba(251,191,36,.22)}
+.bc-e{background:rgba(52,211,153,.1);color:#34d399;border:1px solid rgba(52,211,153,.22)}
+.bc-r{background:rgba(251,113,133,.1);color:#fb7185;border:1px solid rgba(251,113,133,.22)}
+.bc-p{background:rgba(167,139,250,.1);color:#a78bfa;border:1px solid rgba(167,139,250,.22)}
+.tbl{width:100%;font-size:13px;border-collapse:collapse}
+.tbl thead th{padding:12px 16px;text-align:left;font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#475569;border-bottom:1px solid rgba(255,255,255,.05)}
+.tbl tbody tr{border-bottom:1px solid rgba(255,255,255,.03);transition:background .15s;cursor:pointer}
+.tbl tbody tr:hover{background:rgba(255,255,255,.025)}.tbl tbody td{padding:14px 16px;color:#cbd5e1}
+.kpi{padding:20px 24px;display:flex;flex-direction:column;gap:10px}
+}
+.bg-grid{background-image:linear-gradient(rgba(34,211,238,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.04) 1px,transparent 1px);background-size:48px 48px}
+@keyframes scan{0%{top:-5%}100%{top:105%}}.scanline{position:absolute;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(34,211,238,.35),transparent);animation:scan 3s linear infinite;pointer-events:none}
+@keyframes pdot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.7);opacity:.5}}.dot-p{animation:pdot 2s ease-in-out infinite;display:inline-block}
+@keyframes fi{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}.fi{animation:fi .35s ease-out forwards}
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { 100% { transform: rotate(360deg); } }

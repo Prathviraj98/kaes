@@ -1,0 +1,4 @@
+import{create}from 'zustand'
+import{persist}from 'zustand/middleware'
+interface A{token:string|null;username:string|null;isLoggedIn:boolean;setAuth:(t:string,u:string)=>void;clearAuth:()=>void}
+export const useAuthStore=create<A>()(persist(set=>({token:null,username:null,isLoggedIn:false,setAuth:(token,username)=>{localStorage.setItem('kaes_token',token);set({token,username,isLoggedIn:true})},clearAuth:()=>{localStorage.removeItem('kaes_token');set({token:null,username:null,isLoggedIn:false})}}),{name:'kaes-auth',partialize:(s:A)=>({token:s.token,username:s.username,isLoggedIn:s.isLoggedIn})}))
