@@ -20,9 +20,11 @@ Usage: ocr_image(img_bytes) → str
 """
 import io, sys, pathlib, os
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
+import config as _kaes_config  # for DATA_DIR
 
-# Writable cache dir for EasyOCR (avoid /home/darling/.EasyOCR which may be read-only in some envs)
-_EASYOCR_CACHE = str(pathlib.Path(__file__).parents[2] / '.easyocr')
+# Writable cache dir for EasyOCR. Defaults to project root in dev, but on
+# HF Spaces / containers it lives under DATA_DIR (persistent volume).
+_EASYOCR_CACHE = str(pathlib.Path(_kaes_config.DATA_DIR) / '.easyocr')
 os.makedirs(_EASYOCR_CACHE, exist_ok=True)
 
 import threading

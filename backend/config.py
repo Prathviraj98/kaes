@@ -16,7 +16,23 @@ from dotenv import load_dotenv
 load_dotenv()
 
 BASE_DIR = Path(__file__).parent
-DB_PATH  = str(BASE_DIR / "aes_database.db")
+
+# DATA_DIR is the writable, persistent directory for the SQLite DB, uploads,
+# and OCR caches. On Hugging Face Spaces set DATA_DIR=/data (persistent volume).
+# Locally it defaults to the backend folder so existing dev workflow keeps working.
+DATA_DIR = Path(os.getenv("DATA_DIR", str(BASE_DIR))).resolve()
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+DB_PATH  = str(DATA_DIR / "aes_database.db")
+
+# Comma-separated list of allowed CORS origins for the React frontend.
+# Default keeps local dev working; in production set e.g.
+# CORS_ORIGINS=https://kaes.vercel.app,https://kaes-staging.vercel.app
+CORS_ORIGINS = [
+    o.strip() for o in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173"
+    ).split(",") if o.strip()
+]
 
 # ── Groq — 3 keys, rotated via GroqKeyManager ────────────────────────────────
 # Best free tier: vision=llama-4-scout, text=llama-3.3-70b

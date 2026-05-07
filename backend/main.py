@@ -1,14 +1,28 @@
-import sys,pathlib,uuid,asyncio
+import sys,pathlib,uuid,asyncio,os
 sys.path.insert(0,str(pathlib.Path(__file__).parent))
 from fastapi import FastAPI,UploadFile,File,Form,HTTPException,Depends,Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from typing import List,Optional
 import pandas as pd,io
+import config
 from core.database import (init_db,save_answer_key,get_answer_key,list_answer_keys,delete_answer_key,list_evaluations,get_evaluation_detail,delete_evaluation,delete_all_evaluations,get_stats,verify_admin,get_audit_log)
 from core.batch_processor import process_batch
 app=FastAPI(title='KAES API',version='2.0.0')
-app.add_middleware(CORSMiddleware,allow_origins=['http://localhost:5173'],allow_credentials=True,allow_methods=['*'],allow_headers=['*'])
+# CORS_ORIGIN_REGEX lets you allow every Vercel preview deploy in one shot
+# (e.g. https://kaes-frontend-git-feature-foo.vercel.app). Set to "" to disable.
+_CORS_REGEX = os.getenv("CORS_ORIGIN_REGEX", "").strip() or None
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=config.CORS_ORIGINS,
+    allow_origin_regex=_CORS_REGEX,
+    allow_credentials=True,
+    allow_methods=['*'],
+    allow_headers=['*'],
+)
+@app.get('/')
+def root():
+    return {'service':'KAES API','version':'2.0.0','docs':'/docs','health':'/api/health'}
 _T:dict={}; _J:dict={}
 @app.on_event('startup')
 def startup(): init_db()
@@ -162,4 +176,8 @@ def health():
         pass
     return result
 if __name__=='__main__':
-    import uvicorn; uvicorn.run('main:app',host='0.0.0.0',port=8000,reload=True)
+    import uvicorn
+    # PORT env var lets HF Spaces (7860), Render, Cloud Run, etc. set the port.
+    _port = int(os.getenv('PORT', '8000'))
+    _reload = os.getenv('UVICORN_RELOAD', '0') == '1'
+    uvicorn.run('main:app', host='0.0.0.0', port=_port, reload=_reload)
