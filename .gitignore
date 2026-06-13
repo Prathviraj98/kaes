@@ -1,7 +1,6 @@
 __pycache__/
 *.pyc
 *.pyo
-.env
 *.egg-info/
 dist/
 build/
@@ -13,3 +12,10 @@ logs/
 *.log
 google_credentials.json
 .DS_Store
+# Local secrets (do not commit); templates like .env.example / env.example stay tracked
+.env
+.env.local
+.env.production
+backend/.env
+final.zip
+fin.zip

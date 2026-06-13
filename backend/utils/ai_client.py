@@ -292,7 +292,8 @@ def score_answer(question, model_answer, student_answer, max_marks):
     DETERMINISTIC scoring pipeline:
     1. Check persistent DB cache (same input → same output always)
     2. Quality gate (empty/junk → 0)
-    3. Offline hybrid scorer (TF-IDF + BM25 + Keyword + calibration curve)
+    3. Offline hybrid scorer (SBERT if ENABLE_LOCAL_MODELS=true, else TF-IDF in that slot
+       + TF-IDF + Kannada keyword overlap + BM25 bonus + calibration curve)
        → This IS the final mark. Deterministic. No LLM marks.
     4. Cloud LLM feedback text only (non-blocking, best-effort)
     5. Write result to persistent DB cache

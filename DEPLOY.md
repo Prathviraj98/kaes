@@ -21,6 +21,10 @@ Total cost: **$0/month**.
 
 Local dev workflow is **unchanged** — `VITE_API_BASE` defaults to empty so Vite still proxies `/api` to `localhost:8000`.
 
+### Local API keys (`backend/.env`)
+
+Put `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, etc. in **`backend/.env`** (next to `config.py`). The backend loads that file explicitly, then optionally a `.env` in the shell’s current directory, so **`uvicorn main:app`** works from the repo root or from `backend/`. Check `GET /api/health` → `env` for `groq_configured` / `gemini_configured` / `openai_configured`.
+
 ---
 
 ## Part 1 — Deploy the backend to Hugging Face Spaces

@@ -260,7 +260,7 @@ def compute_offline_score(model_answer: str, student_answer: str,
         feedback = 'Minimal match — answer may not address the question.'
 
     if len_ratio < 0.10:
-        feedback += ' (Short response detected; marks capped at 50%.)'
+        feedback += ' (Short response detected; marks capped.)'
 
     return {
         'marks_awarded'       : marks,

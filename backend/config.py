@@ -4,6 +4,8 @@ KAES Backend Configuration
 All providers: Groq (3 keys), Gemini (3 keys), OllamaCloud (3 keys), OpenAI (1 key).
 Local LLMs are DISABLED — cloud-only pipeline.
 
+Secrets: use backend/.env (loaded automatically next to this file) — see DEPLOY.md.
+
 Key-rotation priority (best → last resort):
   Vision  : Groq llama-4-scout → OllamaCloud → Gemini → OpenAI
   Text    : Groq llama-3.3-70b → Gemini → OpenAI
@@ -13,9 +15,29 @@ import os, warnings
 from pathlib import Path
 from dotenv import load_dotenv
 
+# Always load the .env next to this file first (works when cwd is repo root).
+BASE_DIR = Path(__file__).parent.resolve()
+_env_backend = BASE_DIR / ".env"
+if _env_backend.is_file():
+    load_dotenv(_env_backend)
+# CWD .env fills any vars not already set (e.g. monorepo root .env)
 load_dotenv()
 
-BASE_DIR = Path(__file__).parent
+# ── Legacy / mistaken variable names (do not document as primary) ───────────
+if not (os.getenv("GROQ_API_KEY") or "").strip():
+    _g = (os.getenv("GCP_API_KEY") or "").strip()
+    if _g.startswith("gsk_"):
+        os.environ["GROQ_API_KEY"] = _g
+
+if not (os.getenv("GEMINI_API_KEY") or "").strip():
+    for _alt in ("GOOGLE_API_KEY", "GENAI_API_KEY", "GOOGLE_GENAI_API_KEY"):
+        _v = (os.getenv(_alt) or "").strip()
+        if _v and _v not in ("your_key_here", "your_gemini_api_key_here"):
+            os.environ["GEMINI_API_KEY"] = _v
+            break
+
+if _env_backend.is_file():
+    print(f"[config] Environment file: {_env_backend}")
 
 # DATA_DIR is the writable, persistent directory for the SQLite DB, uploads,
 # and OCR caches. On Hugging Face Spaces set DATA_DIR=/data (persistent volume).
@@ -102,8 +124,11 @@ API_TIMEOUT   = int(os.getenv("API_TIMEOUT",   "30"))
 CLOUD_TIMEOUT = int(os.getenv("CLOUD_TIMEOUT", "45"))  # FIX: 30→45s handles dense pages
 # FAST_MODE=0 → cloud LLM scoring ON; FAST_MODE=1 → offline TF-IDF only
 FAST_MODE     = int(os.getenv("FAST_MODE", "0")) == 1
-# Local models always OFF
-ENABLE_LOCAL_MODELS = False
+# Sentence-transformers (Kannada + multilingual SBERT) — strongly recommended for
+# fair semantic marks. Default off for small deploys; set ENABLE_LOCAL_MODELS=true locally.
+ENABLE_LOCAL_MODELS = os.getenv("ENABLE_LOCAL_MODELS", "false").strip().lower() in (
+    "1", "true", "yes", "on",
+)
 MAX_BATCH_SIZE = int(os.getenv("MAX_BATCH_SIZE", "500"))
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "Admin@123")
@@ -146,4 +171,4 @@ else:
     print(f"[config] OllamaCloud: {len(OLLAMA_CLOUD_KEYS)} key(s) loaded. {_vis}")
 
 print(f"[config] FAST_MODE={'ON (offline only)' if FAST_MODE else 'OFF (cloud LLM enabled)'}")
-print(f"[config] Local models: DISABLED")
+print(f"[config] Local SBERT models: {'ENABLED' if ENABLE_LOCAL_MODELS else 'DISABLED (set ENABLE_LOCAL_MODELS=true for better Kannada scoring)'}")

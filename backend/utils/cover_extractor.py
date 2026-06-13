@@ -9,7 +9,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 STRICT_JSON_PROMPT = """You are reading a Karnataka University EXAM ANSWER SHEET COVER PAGE.
 The page has printed English labels with handwritten English values.
 Extract these 7 fields:
-1. name: Student first name. Single English word. Examples: Rohit, Yash, Prem, Virat, Rahul
+1. name: Student name in English (one or two words). Examples: Rohit, Yash, Prem, Rahul Kumar
 2. usn: University register number. Format: 1MS30MC007 (digit+2letters+2digits+2-3letters+3-4digits)
 3. subject_name: Subject name. Usually "Kannada" for this college.
 4. subject_code: Subject code like MCA1 (letters+digit).
@@ -78,9 +78,10 @@ def _validate(d):
         n = str(n).strip().strip("._-")
         SKIP = {"msrit", "rvce", "bit", "pes", "bmsce", "college", "subject", "unknown",
                 "institution", "name", "usn", "date", "code", "kannada", "mca", "mca1", "e0006"}
+        # Allow "First Last" — count letters and single internal space
         alpha = sum(c.isalpha() for c in n)
-        if 2 <= len(n) <= 25 and alpha / max(len(n), 1) >= 0.7 and n.lower() not in SKIP and not GBG.search(n):
-            r["name"] = n.upper()
+        if 2 <= len(n) <= 40 and alpha / max(len(n), 1) >= 0.55 and n.lower() not in SKIP and not GBG.search(n):
+            r["name"] = " ".join(p.upper() for p in n.split())
 
     usn = d.get("usn")
     if usn and str(usn) not in BAD:
@@ -313,7 +314,12 @@ def _ocr_cover(img_bytes):
         m = re.search(r"\b(\d[A-Z]{2}\d{2}[A-Z]{2,3}\d{3,4})\b", ocr_text.upper())
         if m:
             result["usn"] = m.group(1)
-        m = re.search(r"(?:Name|Student)[:\s]+([A-Z][a-z]{1,20})", ocr_text, re.IGNORECASE)
+        m = re.search(
+            r"(?:Name|Student|Name\s+of\s+the\s+Student)[:\s]+"
+            r"([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?|[A-Z]{2,20}(?:\s+[A-Z]{2,20})?)",
+            ocr_text,
+            re.IGNORECASE,
+        )
         if m:
             result["name"] = m.group(1).strip()
         m = re.search(r"\b([A-Z]{2,4}\d{1,3})\b", ocr_text.upper())

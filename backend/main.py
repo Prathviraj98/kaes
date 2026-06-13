@@ -152,7 +152,14 @@ def health():
         cb = breaker.get_status()
     except Exception:
         cb = {}
-    result = {}
+    result = {
+        'env': {
+            'backend_dotenv_present': bool((pathlib.Path(__file__).parent / '.env').is_file()),
+            'groq_configured': bool(config.GROQ_KEYS),
+            'gemini_configured': bool(config.GEMINI_KEYS),
+            'openai_configured': bool((config.OPENAI_API_KEY or '').strip()),
+        },
+    }
     for provider, state in cb.items():
         result[provider] = {
             **state,

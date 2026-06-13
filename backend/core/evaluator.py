@@ -58,6 +58,41 @@ def _usn_from_filename(fname: str) -> str | None:
     return m.group(1) if m else None
 
 
+def _plausible_regex_name(name: str) -> bool:
+    """True if OCR/regex student name is worth merging (not a form label)."""
+    import re
+    if not name or not str(name).strip():
+        return False
+    n = str(name).strip()
+    if len(n) < 2 or len(n) > 50:
+        return False
+    skip = {
+        "name", "student", "subject", "usn", "college", "date", "code",
+        "kannada", "signature", "male", "female", "exam", "paper", "msrit",
+        "rvce", "bit", "pes", "bmsce", "institution", "university",
+    }
+    if n.lower() in skip:
+        return False
+    letters = sum(c.isalpha() for c in n)
+    if letters / max(len(n), 1) < 0.55:
+        return False
+    if re.search(r"^(subject|course|paper|college)\s*[:]", n, re.I):
+        return False
+    return True
+
+
+def _valid_vtu_usn(usn: str) -> bool:
+    import re
+    u = str(usn or "").strip().upper().replace(" ", "").replace("O", "0")
+    if u and u[0] == "I":
+        u = "1" + u[1:]
+    if len(u) >= 3 and u[1] == "5":
+        u = u[0] + "S" + u[2:]
+    if len(u) >= 3 and u[2] == "5":
+        u = u[:2] + "S" + u[3:]
+    return bool(re.match(r"^\d[A-Z]{2}\d{2}[A-Z]{2,3}\d{3,4}$", u))
+
+
 def evaluate_student(pb: bytes, pf: str, rows: list) -> dict:
     from core.extractor import extract_pdf
     from utils.ai_client import extract_answers
@@ -81,16 +116,16 @@ def evaluate_student(pb: bytes, pf: str, rows: list) -> dict:
         student = extract_cover_page(img) if img else {}
         student['college_name'] = None
 
-        # Regex fallback if vision missed USN/name
+        # Regex fallback: merge OCR front-page text when vision missed fields.
+        # Previously we only merged when regex had a VTU USN — names alone were dropped.
         fp_text = (fp.get('text') or '').strip()
-        if not student.get('name') and not student.get('usn') and fp_text:
+        if fp_text:
             try:
                 rr = extract_student_info_from_multiline(fp_text)
                 rr['college_name'] = None
-                # FIX v7: only merge if regex found a valid VTU USN
-                import re as _re2
-                _rr_usn = str(rr.get('usn', '') or '')
-                if _re2.match(r'\d[A-Z]{2}\d{2}[A-Z]{2,3}\d{3,4}$', _rr_usn):
+                if _valid_vtu_usn(rr.get('usn', '')) or _plausible_regex_name(
+                    str(rr.get('name', '') or '')
+                ):
                     student = merge_with_regex_fallback(student, rr)
             except Exception:
                 pass

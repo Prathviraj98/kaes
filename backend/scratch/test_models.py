@@ -1,10 +1,14 @@
 import os
 import base64
+from pathlib import Path
 from dotenv import load_dotenv
 from groq import Groq
 from google import genai
 from google.genai import types
 
+_env = Path(__file__).resolve().parents[1] / ".env"
+if _env.is_file():
+    load_dotenv(_env)
 load_dotenv()
 
 def test_groq():

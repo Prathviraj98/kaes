@@ -2,9 +2,13 @@ import os
 import base64
 import json
 import httpx
+from pathlib import Path
 from dotenv import load_dotenv
 from openai import OpenAI
 
+_env = Path(__file__).resolve().parents[1] / ".env"
+if _env.is_file():
+    load_dotenv(_env)
 load_dotenv()
 
 def test_groq_models():
