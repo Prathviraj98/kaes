@@ -134,18 +134,20 @@ export default function UploadPage(){
               {pdfs.map((f,i)=>{
                 const isSuccess = ptLogs.includes(`SUCCESS - ${f.name}`);
                 const isError = ptLogs.includes(`ERROR - ${f.name}`);
-                const isProcessed = isSuccess || isError;
+                const isSkipped = ptLogs.includes(`DUPLICATE - ${f.name}`);
+                const isProcessed = isSuccess || isError || isSkipped;
                 const isProcessing = running && !isProcessed;
                 
                 return (
-                  <div key={i} style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 14px',background:'rgba(255,255,255,.03)',borderRadius:8,fontSize:12,border:`1px solid ${isSuccess?'rgba(52,211,153,.2)':isError?'rgba(251,113,133,.2)':isProcessing?'rgba(34,211,238,.3)':'transparent'}`}}>
+                  <div key={i} style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 14px',background:'rgba(255,255,255,.03)',borderRadius:8,fontSize:12,border:`1px solid ${isSuccess?'rgba(52,211,153,.2)':isSkipped?'rgba(251,191,36,.2)':isError?'rgba(251,113,133,.2)':isProcessing?'rgba(34,211,238,.3)':'transparent'}`}}>
                     <span style={{color:'#94a3b8',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',maxWidth:180}}>{f.name}</span>
                     {running ? (
                       <div style={{display:'flex',alignItems:'center',gap:6}}>
                         {isSuccess && <CheckCircle size={14} color="#34d399"/>}
+                        {isSkipped && <SkipForward size={14} color="#fbbf24"/>}
                         {isError && <AlertCircle size={14} color="#fb7185"/>}
                         {isProcessing && <LoaderCircle size={14} className="spin" color="#22d3ee"/>}
-                        <span style={{fontSize:10,color:isSuccess?'#34d399':isError?'#fb7185':'#22d3ee'}}>{isSuccess?'Done':isError?'Failed':isProcessing?'Evaluating...':'Waiting'}</span>
+                        <span style={{fontSize:10,color:isSuccess?'#34d399':isSkipped?'#fbbf24':isError?'#fb7185':'#22d3ee'}}>{isSuccess?'Done':isSkipped?'Skipped':isError?'Failed':isProcessing?'Evaluating...':'Waiting'}</span>
                       </div>
                     ) : (
                       <button onClick={()=>setPdfs(p=>p.filter((_,j)=>j!==i))} style={{background:'none',border:'none',cursor:'pointer',color:'#475569'}}><X size={13}/></button>

@@ -95,21 +95,67 @@ def get_answer_key(kid):
 def list_answer_keys():
     with _c() as c: return [dict(r) for r in c.execute('SELECT id,session_name,subject_name,uploaded_at,total_questions,total_marks FROM answer_keys ORDER BY uploaded_at DESC').fetchall()]
 def already_evaluated(kid, usn):
-    if not usn or not usn.strip(): return False  # empty USN is never a duplicate
+    from utils.helpers import normalize_usn
+    target = normalize_usn(usn)
+    if not target:
+        return False
     with _c() as c:
-        return bool(c.execute('SELECT id FROM evaluations WHERE answer_key_id=? AND usn=?',(kid,usn.strip().upper())).fetchone())
+        for row in c.execute('SELECT usn FROM evaluations WHERE answer_key_id=?', (kid,)):
+            if normalize_usn(row['usn']) == target:
+                return True
+    return False
 
 def already_evaluated_by_file(kid, pdf_filename):
     """Check if this PDF was already evaluated under this answer key."""
-    if not pdf_filename: return False
+    from utils.helpers import normalize_pdf_filename
+    target = normalize_pdf_filename(pdf_filename)
+    if not target:
+        return False
     with _c() as c:
-        return bool(c.execute('SELECT id FROM evaluations WHERE answer_key_id=? AND pdf_filename=?',(kid, pdf_filename)).fetchone())
+        for row in c.execute('SELECT pdf_filename FROM evaluations WHERE answer_key_id=?', (kid,)):
+            if normalize_pdf_filename(row['pdf_filename']) == target:
+                return True
+    return False
+
+def should_skip_evaluation(kid, pdf_filename, pdf_bytes=None):
+    """
+    Return (skip: bool, reason: str, detail: str) before running full OCR/scoring.
+    Checks filename, USN in filename, then cover-page USN when bytes are available.
+    """
+    from utils.helpers import usn_from_filename, normalize_pdf_filename
+    if already_evaluated_by_file(kid, pdf_filename):
+        return True, 'file', normalize_pdf_filename(pdf_filename) or pdf_filename
+    usn = usn_from_filename(pdf_filename)
+    if usn and already_evaluated(kid, usn):
+        return True, 'usn', usn
+    if pdf_bytes:
+        try:
+            from core.evaluator import peek_student_usn
+            cover_usn = peek_student_usn(pdf_bytes, pdf_filename)
+            if cover_usn and already_evaluated(kid, cover_usn):
+                return True, 'usn', cover_usn
+        except Exception as e:
+            print(f'[DB] should_skip_evaluation cover peek failed: {e}')
+    return False, '', ''
 def save_evaluation(kid,student,qr,pf):
     """Save evaluation. Returns eid on success, None if duplicate (UNIQUE constraint)."""
-    from utils.helpers import get_grade
+    from utils.helpers import get_grade, normalize_usn, store_pdf_filename
     import sqlite3 as _sq
     student=_clean_student(student)
-    usn=(student.get('usn') or '').strip().upper()
+    usn_raw=(student.get('usn') or '').strip()
+    if usn_raw.upper().startswith('UNKNOWN-'):
+        usn=usn_raw.upper()
+    elif usn_raw:
+        usn=normalize_usn(usn_raw)
+    else:
+        return None
+    pf=store_pdf_filename(pf)
+    if not usn.startswith('UNKNOWN-') and already_evaluated(kid, usn):
+        print(f'[DB] save_evaluation: duplicate usn={usn} kid={kid} — skipped')
+        return None
+    if already_evaluated_by_file(kid, pf):
+        print(f'[DB] save_evaluation: duplicate file={pf} kid={kid} — skipped')
+        return None
     tm=sum(float(q['max_marks']) for q in qr); mo=sum(float(q['marks_awarded']) for q in qr)
     pct=round(mo/tm*100,2) if tm else 0; grade,gl=get_grade(pct)
     try:

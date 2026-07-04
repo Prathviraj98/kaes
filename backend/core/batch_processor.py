@@ -7,7 +7,7 @@ import concurrent.futures, sys, pathlib, traceback, threading, time
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 import config
 from core.evaluator import evaluate_student
-from core.database import save_evaluation, already_evaluated, already_evaluated_by_file
+from core.database import save_evaluation, should_skip_evaluation
 
 
 def _reset_provider_state():
@@ -65,9 +65,10 @@ def process_batch(pdfs, kid, rows, progress_cb=None, max_workers=None):
             time.sleep(delay)
 
         try:
-            if already_evaluated_by_file(kid, fname):
-                print(f'[Batch] {fname}: already evaluated — skipping')
-                return 'duplicate', fname, fname, None
+            skip, reason, detail = should_skip_evaluation(kid, fname, pb)
+            if skip:
+                print(f'[Batch] {fname}: already evaluated ({reason}: {detail}) — skipping')
+                return 'duplicate', fname, detail, None
 
             out = evaluate_student(pb, fname, rows)
             if out.get('error'):
@@ -79,10 +80,6 @@ def process_batch(pdfs, kid, rows, progress_cb=None, max_workers=None):
                 out['student']['usn']  = usn
                 out['student']['name'] = out['student'].get('name') or f'Unknown [{fname}]'
                 print(f'[Batch] {fname}: USN not found — placeholder {usn}')
-
-            if not usn.startswith('UNKNOWN-') and already_evaluated(kid, usn):
-                print(f'[Batch] {fname}: USN {usn} already in DB — skipping')
-                return 'duplicate', fname, usn, None
 
             with db_lock:
                 eid = save_evaluation(kid, out['student'], out['question_results'], fname)

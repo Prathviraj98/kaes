@@ -10,21 +10,15 @@ BM25 removed from the base formula – it returns negative values for short
 answers (common in OCR'd handwriting) which dragged scores down unreasonably.
 BM25 is now only used as a bonus signal when clearly positive.
 
-Calibration curve   maps raw similarity → marks fraction more generously,
-reflecting the reality that OCR-extracted handwritten Kannada has lower raw
-similarity than clean digital text, yet still contains the correct concepts.
+Calibration curve maps raw hybrid similarity to a marks fraction (see _CALIBRATION).
 
-  raw sim 0.10 → 22% of marks
-  raw sim 0.20 → 38% of marks
-  raw sim 0.30 → 52% of marks
-  raw sim 0.40 → 63% of marks
-  raw sim 0.50 → 73% of marks
-  raw sim 0.60 → 81% of marks
-  raw sim 0.70 → 88% of marks
-  raw sim 1.00 → 100% of marks
+Length-ratio guard: very short responses vs long model keys may cap marks.
 
-Length-ratio guard: if student answer < 10% of model length, cap at 50%.
+Exact / near-duplicate answers: when normalized text matches or almost matches
+the model answer (or hybrid scores are effectively perfect), award full max_marks
+so calibration does not shave points off objectively correct responses.
 """
+import difflib
 import sys, pathlib, unicodedata, re
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 
@@ -214,6 +208,60 @@ def _extract_key_concepts(model_answer: str, student_answer: str) -> tuple:
     return matched, missing
 
 
+# ─── Exact / near-duplicate detection (full marks) ───────────────────────────
+
+def _normalize_text(s: str) -> str:
+    """Stable form for duplicate detection (Unicode NFKC, strip ZWSP/BOM noise)."""
+    t = unicodedata.normalize('NFKC', (s or ''))
+    t = re.sub(r'[\u200b\u200c\u200d\ufeff\u00a0]', '', t)
+    t = re.sub(r'\s+', ' ', t.strip())
+    return t
+
+
+def _char_sequence_ratio(a: str, b: str) -> float:
+    """Character-level similarity in [0, 1] — catches tiny OCR / spacing drift."""
+    if not a and not b:
+        return 1.0
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    return float(difflib.SequenceMatcher(None, a, b).ratio())
+
+
+def _full_marks_reason(
+    model_answer: str,
+    student_answer: str,
+    combined: float,
+    s_tfidf: float,
+    s_keyword: float,
+) -> str | None:
+    """
+    If the student response is the same (or OCR-equivalent) as the model key,
+    return a short reason string so we award max_marks regardless of calibration.
+    """
+    ma = _normalize_text(model_answer)
+    sa = _normalize_text(student_answer)
+    if not ma or not sa:
+        return None
+    if ma == sa:
+        return 'exact_match'
+    r = _char_sequence_ratio(ma, sa)
+    # Near-identical (few OCR glyph / punctuation differences)
+    if r >= 0.988:
+        return 'near_duplicate'
+    # Hybrid signals already at ceiling (e.g. identical after vectorizer quirks)
+    if s_tfidf >= 0.997 and combined >= 0.995:
+        return 'max_hybrid'
+    # Strong char match + already very high component blend
+    if r >= 0.975 and s_tfidf >= 0.96 and combined >= 0.94:
+        return 'strong_text_match'
+    # All channels agree the content is the same (common when SBERT slot == TF-IDF)
+    if s_tfidf >= 0.99 and s_keyword >= 0.99 and combined >= 0.985:
+        return 'all_components_high'
+    return None
+
+
 # ─── Main Entry Point ────────────────────────────────────────────────────────
 
 def compute_offline_score(model_answer: str, student_answer: str,
@@ -245,10 +293,21 @@ def compute_offline_score(model_answer: str, student_answer: str,
     marks      = round(min(calibrated * max_marks, marks_cap), 2)
     pct        = round(marks / max_marks * 100, 2) if max_marks else 0.0
 
+    # ── Full marks: same / OCR-equivalent answer must not lose points to calibration
+    fm_reason = _full_marks_reason(
+        model_answer, student_answer, combined, s_tfidf, s_keyword,
+    )
+    if fm_reason and max_marks:
+        marks = round(float(max_marks), 2)
+        pct = 100.0
+        calibrated = 1.0
+
     # ── Feedback ─────────────────────────────────────────────────────────────
     matched, missing = _extract_key_concepts(model_answer, student_answer)
 
-    if calibrated >= 0.80:
+    if fm_reason and max_marks:
+        feedback = 'Full marks — response matches the model answer.'
+    elif calibrated >= 0.80:
         feedback = 'Excellent answer — core concepts clearly present.'
     elif calibrated >= 0.60:
         feedback = 'Good answer — most key concepts identified.'
@@ -259,8 +318,19 @@ def compute_offline_score(model_answer: str, student_answer: str,
     else:
         feedback = 'Minimal match — answer may not address the question.'
 
-    if len_ratio < 0.10:
+    if len_ratio < 0.10 and not fm_reason:
         feedback += ' (Short response detected; marks capped.)'
+
+    oc = {
+        'sbert'     : round(s_sbert,    4),
+        'tfidf'     : round(s_tfidf,    4),
+        'keyword'   : round(s_keyword,  4),
+        'bm25_bonus': round(s_bm25,     4),
+        'combined'  : round(combined,   4),
+        'calibrated': round(calibrated, 4),
+    }
+    if fm_reason:
+        oc['full_marks_reason'] = fm_reason
 
     return {
         'marks_awarded'       : marks,
@@ -268,12 +338,5 @@ def compute_offline_score(model_answer: str, student_answer: str,
         'feedback'            : feedback,
         'key_concepts_matched': matched,
         'key_concepts_missing': missing,
-        'offline_components'  : {
-            'sbert'     : round(s_sbert,    4),
-            'tfidf'     : round(s_tfidf,    4),
-            'keyword'   : round(s_keyword,  4),
-            'bm25_bonus': round(s_bm25,     4),
-            'combined'  : round(combined,   4),
-            'calibrated': round(calibrated, 4),
-        },
+        'offline_components'  : oc,
     }

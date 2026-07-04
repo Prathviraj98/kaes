@@ -22,7 +22,7 @@ pytesseract>=0.3.10
 sentence-transformers>=2.7.0    # Kannada SBERT + multilingual fallback
 rank-bm25>=0.2.2                # BM25 keyword scoring
 scikit-learn>=1.3.0             # TF-IDF (always-available fallback)
-indicnlp>=0.91                  # Kannada tokeniser/stemmer (optional, graceful fallback)
+indicnlp>=0.0.1                 # Kannada tokeniser/stemmer (optional; PyPI only ships 0.0.x; graceful fallback if import fails)
 
 # ── PDF + Image ──────────────────────────────────────────────────────────────
 pymupdf>=1.24.0

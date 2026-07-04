@@ -52,10 +52,52 @@ def _extract_page(args):
 
 
 def _usn_from_filename(fname: str) -> str | None:
-    """Extract USN from filename like 1MS30MC007_Rohit.pdf as last resort."""
-    import re
-    m = re.search(r'\b(\d[A-Z]{2}\d{2}[A-Z]{2,3}\d{3,4})\b', fname.upper())
-    return m.group(1) if m else None
+    from utils.helpers import usn_from_filename
+    return usn_from_filename(fname)
+
+
+def _valid_vtu_usn(usn: str) -> bool:
+    from utils.helpers import valid_vtu_usn
+    return valid_vtu_usn(usn)
+
+
+def peek_student_usn(pb: bytes, pf: str) -> str | None:
+    """Read USN from filename or cover page only — avoids full answer-sheet OCR."""
+    from core.extractor import extract_pdf
+    from utils.cover_extractor import extract_cover_page, merge_with_regex_fallback
+    from utils.helpers import normalize_usn, usn_from_filename, valid_vtu_usn
+
+    fn_usn = usn_from_filename(pf)
+    if fn_usn and valid_vtu_usn(fn_usn):
+        return fn_usn
+
+    try:
+        from nlp.regex_parser import extract_student_info_from_multiline
+    except ImportError:
+        try:
+            from nlp.regex_parser import extract_student_info as extract_student_info_from_multiline
+        except ImportError:
+            extract_student_info_from_multiline = lambda t: {}
+
+    ext = extract_pdf(pb)
+    fp = ext['front_page']
+    img = fp.get('image')
+    student = extract_cover_page(img) if img else {}
+
+    fp_text = (fp.get('text') or '').strip()
+    if fp_text:
+        try:
+            rr = extract_student_info_from_multiline(fp_text)
+            rr['college_name'] = None
+            if valid_vtu_usn(rr.get('usn', '')) or _plausible_regex_name(
+                str(rr.get('name', '') or '')
+            ):
+                student = merge_with_regex_fallback(student, rr)
+        except Exception:
+            pass
+
+    usn = normalize_usn(student.get('usn') or '')
+    return usn if usn and valid_vtu_usn(usn) else None
 
 
 def _plausible_regex_name(name: str) -> bool:
@@ -79,18 +121,6 @@ def _plausible_regex_name(name: str) -> bool:
     if re.search(r"^(subject|course|paper|college)\s*[:]", n, re.I):
         return False
     return True
-
-
-def _valid_vtu_usn(usn: str) -> bool:
-    import re
-    u = str(usn or "").strip().upper().replace(" ", "").replace("O", "0")
-    if u and u[0] == "I":
-        u = "1" + u[1:]
-    if len(u) >= 3 and u[1] == "5":
-        u = u[0] + "S" + u[2:]
-    if len(u) >= 3 and u[2] == "5":
-        u = u[:2] + "S" + u[3:]
-    return bool(re.match(r"^\d[A-Z]{2}\d{2}[A-Z]{2,3}\d{3,4}$", u))
 
 
 def evaluate_student(pb: bytes, pf: str, rows: list) -> dict:

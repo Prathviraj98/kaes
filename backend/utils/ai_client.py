@@ -22,6 +22,11 @@ FIX SUMMARY (addresses all 6 variance root causes):
 6. BLEND FORMULA REMOVED: No more adaptive blend variance.
    Final score = offline_calibrated_marks (deterministic, reproducible).
    Cloud LLM is only used for FEEDBACK TEXT (not marks) — no score impact.
+
+7. EXACT / NEAR-DUPLICATE: When student text matches the model answer (normalized
+   or OCR-near-identical), award full max_marks — calibration no longer shaves
+   points off objectively correct responses. Score cache version bumped so old
+   SQLite cache entries are not reused.
 """
 import json, re, sys, pathlib, base64, io, threading, time
 import concurrent.futures
@@ -37,8 +42,13 @@ CLOUD_TIMEOUT = config.CLOUD_TIMEOUT
 # ── Persistent score cache (keyed by content hash, stored in SQLite) ──────────
 import hashlib as _hl
 
+# Bump when offline scoring semantics change (invalidates stale SQLite rows).
+_SCORER_CACHE_VERSION = "9"
+
 def _cache_key(q, ma, sa, mx):
-    return _hl.sha256(f"{q}||{ma}||{sa}||{mx}".encode()).hexdigest()[:24]
+    return _hl.sha256(
+        f"{_SCORER_CACHE_VERSION}||{q}||{ma}||{sa}||{mx}".encode()
+    ).hexdigest()[:24]
 
 def _cache_get(ck: str):
     """Load cached score from DB. Returns dict or None."""
